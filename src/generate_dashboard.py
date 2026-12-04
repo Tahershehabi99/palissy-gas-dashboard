@@ -442,6 +442,19 @@ POWER_ASIA = {
     "tabs": ["China", "India", "Japan", "South Korea", "Taiwan", "Combined"],
 }
 
+# Global Power > Europe has a third level of tabs (ADR-025, 4-Dec-2026):
+#   Overview  = the native Europe power dataset above (Ember numbers via the gas model, with forecasts)
+#   Gas       = the Demand page's "Gas for Power" view (ENTSOG project), shown here as it is
+#   the rest  = daily generation per country for one fuel (ENTSO-E; UK from NESO), their own page,
+#               built and published daily by the sibling project "Gas Model Projects\\ENTSOE"
+#               (RUN_DAILY_UPDATE.bat). Same layout as Gas for Power.
+# All of these are embedded in the iframe, so their daily updates never need this dashboard rebuilt.
+POWER_EUROPE = {
+    "gas_url": "https://tahershehabi99.github.io/palissy-gas-dashboard/demand/",
+    "url": "https://tahershehabi99.github.io/palissy-gas-dashboard/europe-power/",
+    "tabs": ["Nuclear", "Wind", "Solar", "Hydro", "Coal", "Bioenergy", "Other Fossil", "Other Renewables"],
+}
+
 MAP_TAB = {"key": "map", "label": "Map"}
 # Leaflet + marker clustering (CDN, like Chart.js) and the free CARTO light basemap.
 LEAFLET_CSS = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
@@ -2025,6 +2038,11 @@ body.projects-tab .lng-subtab-bar { display: flex; }
 /* Global Power sub-tabs (ADR-024): never on the LNG group, only Europe power + embedded Asia pages */
 body.lng-composite .power-subtab-bar, body.projects-tab .power-subtab-bar { display: none; }
 body.dataset-power .power-subtab-bar, body.embed-power_asia .power-subtab-bar { display: flex; flex-wrap: wrap; }
+/* Global Power > Europe third-level tabs (ADR-025): Overview | Gas | one per fuel (daily pages) */
+body.embed-power_europe .power-subtab-bar { display: flex; flex-wrap: wrap; }
+.power-europe-bar { display: none; justify-content: center; gap: 0; margin: -6px 20px 14px; flex-wrap: wrap; }
+body.dataset-power .power-europe-bar, body.embed-power_europe .power-europe-bar { display: flex; }
+.power-europe-bar .lng-subtab-btn { font-size: 11.5px; padding: 5px 18px; }
 .lng-subtab-btn {
     font-family: 'Gotham Book','Segoe UI',Calibri,sans-serif;
     font-size: 12.5px; font-weight: bold; padding: 7px 26px;
@@ -2548,6 +2566,31 @@ function showPowerSub(name) {
         frame.setAttribute('data-key', key);
     }
 }
+// Global Power > Europe third-level tabs: Overview = native 'power' dataset; Gas = the Demand
+// page's Gas for Power view; every other fuel = the daily ENTSO-E page (one page, ?fuel=...).
+var POWER_EUROPE = __POWER_EUROPE__;
+function powerEuropeActive(name) {
+    var bs = document.querySelectorAll('.power-europe-btn');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('active', bs[i].getAttribute('data-key') === name);
+}
+function showPowerEurope(name) {
+    if (name === 'Overview') { powerEuropeActive('Overview'); powerSubActive('Europe'); switchDataset('power'); return; }
+    if (typeof captureSharedUIState === 'function' && !embedActive) captureSharedUIState();
+    embedActive = true;
+    setActiveTabButton('power');
+    document.body.className = 'embed-active embed-power_europe';
+    var title = name === 'Gas' ? 'European Gas for Power' : 'European Power Generation - ' + name + ' (daily)';
+    document.getElementById('pageTitle').textContent = title;
+    document.title = 'Palissy Advisors - ' + title;
+    powerSubActive('Europe');
+    powerEuropeActive(name);
+    var frame = document.getElementById('embedFrame'), key = 'power_europe:' + name;
+    if (frame && frame.getAttribute('data-key') !== key) {
+        frame.src = name === 'Gas' ? POWER_EUROPE.gas_url + '?embedded=1&nobar=1&tab=power'
+            : POWER_EUROPE.url + '?embedded=1&nobar=1&fuel=' + encodeURIComponent(name);
+        frame.setAttribute('data-key', key);
+    }
+}
 var EMBED_MAP = {};
 for (var _e=0; _e<EMBED_TABS.length; _e++) EMBED_MAP[EMBED_TABS[_e].key] = EMBED_TABS[_e];
 // Every tab button, in bar order: data datasets first, then embed tabs.
@@ -2973,7 +3016,7 @@ function updateDatasetUI() {
     document.body.className = bodyCls;
     // A hidden sub-tab dataset (e.g. lng_projects) keeps its PARENT tab button lit.
     setActiveTabButton(DATA.parent_tab || currentKey);
-    if (currentKey === 'power') powerSubActive('Europe');
+    if (currentKey === 'power') { powerSubActive('Europe'); powerEuropeActive('Overview'); }
     if(typeof scenUpdateBars==='function') scenUpdateBars();   // show/hide the scenario bar
 }
 
@@ -7137,6 +7180,7 @@ document.addEventListener('DOMContentLoaded', function() {
     js = js.replace("__DATA_PLACEHOLDER__", data_json)
     js = js.replace("__EMBED_TABS__", json.dumps(EMBED_TABS))
     js = js.replace("__POWER_ASIA__", json.dumps(POWER_ASIA))
+    js = js.replace("__POWER_EUROPE__", json.dumps(POWER_EUROPE))
     js = js.replace("__MAP_STATUS_COLORS__", json.dumps(MAP_STATUS_COLORS))
     js = js.replace("__MAP_ATTRIB__", json.dumps(MAP_ATTRIB))
     # Embedded vector basemap (already compact JSON; no re-serialisation needed).
@@ -7215,6 +7259,14 @@ document.addEventListener('DOMContentLoaded', function() {
     html += '    <button class="lng-subtab-btn power-subtab-btn active" data-key="Europe" onclick="showPowerSub(\'Europe\')">Europe</button>\n'
     for _pn in POWER_ASIA["tabs"]:
         html += f'    <button class="lng-subtab-btn power-subtab-btn" data-key="{_pn}" onclick="showPowerSub(\'{_pn}\')">{_pn}</button>\n'
+    html += '</div>\n\n'
+
+    # Global Power > Europe third-level bar (ADR-025): Overview (native) | Gas | one tab per fuel.
+    # Visible whenever Europe is the active Global Power sub-tab.
+    html += '<div class="power-europe-bar" id="powerEuropeBar">\n'
+    html += '    <button class="lng-subtab-btn power-europe-btn active" data-key="Overview" onclick="showPowerEurope(\'Overview\')">Overview</button>\n'
+    for _fn in ["Gas"] + POWER_EUROPE["tabs"]:
+        html += f'    <button class="lng-subtab-btn power-europe-btn" data-key="{_fn}" onclick="showPowerEurope(\'{_fn}\')">{_fn}</button>\n'
     html += '</div>\n\n'
 
     # Scenario bar — always present across the Global LNG sub-tabs (incl. Overview).

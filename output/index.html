@@ -578,6 +578,11 @@ body.projects-tab .lng-subtab-bar { display: flex; }
 /* Global Power sub-tabs (ADR-024): never on the LNG group, only Europe power + embedded Asia pages */
 body.lng-composite .power-subtab-bar, body.projects-tab .power-subtab-bar { display: none; }
 body.dataset-power .power-subtab-bar, body.embed-power_asia .power-subtab-bar { display: flex; flex-wrap: wrap; }
+/* Global Power > Europe third-level tabs (ADR-025): Overview | Gas | one per fuel (daily pages) */
+body.embed-power_europe .power-subtab-bar { display: flex; flex-wrap: wrap; }
+.power-europe-bar { display: none; justify-content: center; gap: 0; margin: -6px 20px 14px; flex-wrap: wrap; }
+body.dataset-power .power-europe-bar, body.embed-power_europe .power-europe-bar { display: flex; }
+.power-europe-bar .lng-subtab-btn { font-size: 11.5px; padding: 5px 18px; }
 .lng-subtab-btn {
     font-family: 'Gotham Book','Segoe UI',Calibri,sans-serif;
     font-size: 12.5px; font-weight: bold; padding: 7px 26px;
@@ -1106,6 +1111,19 @@ body.map-eu #mapPaneEu { display: block; }
     <button class="lng-subtab-btn power-subtab-btn" data-key="South Korea" onclick="showPowerSub('South Korea')">South Korea</button>
     <button class="lng-subtab-btn power-subtab-btn" data-key="Taiwan" onclick="showPowerSub('Taiwan')">Taiwan</button>
     <button class="lng-subtab-btn power-subtab-btn" data-key="Combined" onclick="showPowerSub('Combined')">Combined</button>
+</div>
+
+<div class="power-europe-bar" id="powerEuropeBar">
+    <button class="lng-subtab-btn power-europe-btn active" data-key="Overview" onclick="showPowerEurope('Overview')">Overview</button>
+    <button class="lng-subtab-btn power-europe-btn" data-key="Gas" onclick="showPowerEurope('Gas')">Gas</button>
+    <button class="lng-subtab-btn power-europe-btn" data-key="Nuclear" onclick="showPowerEurope('Nuclear')">Nuclear</button>
+    <button class="lng-subtab-btn power-europe-btn" data-key="Wind" onclick="showPowerEurope('Wind')">Wind</button>
+    <button class="lng-subtab-btn power-europe-btn" data-key="Solar" onclick="showPowerEurope('Solar')">Solar</button>
+    <button class="lng-subtab-btn power-europe-btn" data-key="Hydro" onclick="showPowerEurope('Hydro')">Hydro</button>
+    <button class="lng-subtab-btn power-europe-btn" data-key="Coal" onclick="showPowerEurope('Coal')">Coal</button>
+    <button class="lng-subtab-btn power-europe-btn" data-key="Bioenergy" onclick="showPowerEurope('Bioenergy')">Bioenergy</button>
+    <button class="lng-subtab-btn power-europe-btn" data-key="Other Fossil" onclick="showPowerEurope('Other Fossil')">Other Fossil</button>
+    <button class="lng-subtab-btn power-europe-btn" data-key="Other Renewables" onclick="showPowerEurope('Other Renewables')">Other Renewables</button>
 </div>
 
 <div class="scen-bar" id="scenBar" style="display:none;">
@@ -1722,6 +1740,31 @@ function showPowerSub(name) {
         frame.setAttribute('data-key', key);
     }
 }
+// Global Power > Europe third-level tabs: Overview = native 'power' dataset; Gas = the Demand
+// page's Gas for Power view; every other fuel = the daily ENTSO-E page (one page, ?fuel=...).
+var POWER_EUROPE = {"gas_url": "https://tahershehabi99.github.io/palissy-gas-dashboard/demand/", "url": "https://tahershehabi99.github.io/palissy-gas-dashboard/europe-power/", "tabs": ["Nuclear", "Wind", "Solar", "Hydro", "Coal", "Bioenergy", "Other Fossil", "Other Renewables"]};
+function powerEuropeActive(name) {
+    var bs = document.querySelectorAll('.power-europe-btn');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('active', bs[i].getAttribute('data-key') === name);
+}
+function showPowerEurope(name) {
+    if (name === 'Overview') { powerEuropeActive('Overview'); powerSubActive('Europe'); switchDataset('power'); return; }
+    if (typeof captureSharedUIState === 'function' && !embedActive) captureSharedUIState();
+    embedActive = true;
+    setActiveTabButton('power');
+    document.body.className = 'embed-active embed-power_europe';
+    var title = name === 'Gas' ? 'European Gas for Power' : 'European Power Generation - ' + name + ' (daily)';
+    document.getElementById('pageTitle').textContent = title;
+    document.title = 'Palissy Advisors - ' + title;
+    powerSubActive('Europe');
+    powerEuropeActive(name);
+    var frame = document.getElementById('embedFrame'), key = 'power_europe:' + name;
+    if (frame && frame.getAttribute('data-key') !== key) {
+        frame.src = name === 'Gas' ? POWER_EUROPE.gas_url + '?embedded=1&nobar=1&tab=power'
+            : POWER_EUROPE.url + '?embedded=1&nobar=1&fuel=' + encodeURIComponent(name);
+        frame.setAttribute('data-key', key);
+    }
+}
 var EMBED_MAP = {};
 for (var _e=0; _e<EMBED_TABS.length; _e++) EMBED_MAP[EMBED_TABS[_e].key] = EMBED_TABS[_e];
 // Every tab button, in bar order: data datasets first, then embed tabs.
@@ -2147,7 +2190,7 @@ function updateDatasetUI() {
     document.body.className = bodyCls;
     // A hidden sub-tab dataset (e.g. lng_projects) keeps its PARENT tab button lit.
     setActiveTabButton(DATA.parent_tab || currentKey);
-    if (currentKey === 'power') powerSubActive('Europe');
+    if (currentKey === 'power') { powerSubActive('Europe'); powerEuropeActive('Overview'); }
     if(typeof scenUpdateBars==='function') scenUpdateBars();   // show/hide the scenario bar
 }
 

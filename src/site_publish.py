@@ -10,9 +10,10 @@ touches that page's own file:
     Demand            docs\demand\index.html     .../palissy-gas-dashboard/demand/
     Global Power      docs\power\index.html      .../palissy-gas-dashboard/power/
     Pricing           docs\pricing\index.html    .../palissy-gas-dashboard/pricing/
+    Europe power      docs\europe-power\index.html  .../palissy-gas-dashboard/europe-power/   (daily, by fuel)
 
 Used by: src\publish_dashboard.py (main dashboard, publish.bat) and the daily page builders in the
-sibling projects (Imports, ENTSOG, Ember Electricity, Pricing).
+sibling projects (Imports, ENTSOG, ENTSOE, Ember Electricity, Pricing).
 
 How a publish works (so pages can never overwrite each other):
   1. A private working copy of the repository is kept OUTSIDE OneDrive, in
@@ -45,6 +46,7 @@ PAGES = {
     "demand":  ("Demand",           ["docs/demand/index.html"], "demand/"),
     "power":   ("Global Power",     ["docs/power/index.html"], "power/"),
     "pricing": ("Pricing",          ["docs/pricing/index.html"], "pricing/"),
+    "europe_power": ("Europe power by fuel (daily)", ["docs/europe-power/index.html"], "europe-power/"),
 }
 ATTEMPTS = 4
 LOCK_WAIT_SEC = 300
