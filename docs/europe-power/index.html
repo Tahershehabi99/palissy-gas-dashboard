@@ -1196,7 +1196,7 @@ td.na { color: #C8C9D2; }
 </div>
 <div class="footer" id="footer">
     <div id="footerNotes"></div>
-    <div><span id="footerSource">Source: Palissy Advisors &nbsp;&bull;&nbsp; </span><span>Page built: 2026-12-04 18:03</span></div>
+    <div><span id="footerSource">Source: Palissy Advisors &nbsp;&bull;&nbsp; </span><span>Page built: 2026-12-04 18:07</span></div>
 </div>
 <script>
 /* Palissy European power generation by fuel - daily (stand-alone page, shown inside the
@@ -1933,7 +1933,7 @@ function updateDisclaimer() {
         (P.missing ? ' (' + P.missing + ')' : '') + '. This page shows what grid operators report each day';
     if (c && c.pct !== null) {
         t += ' and the daily series roughly adds up to <b>~' + Math.round(c.pct * 100) + '%</b> of the Overview&rsquo;s ' + curFuel.toLowerCase() + ' figure';
-        t += (c.pct > 1.05 && P.over_note) ? ' - ' + P.over_note + '.' : '.';
+        t += '.';
     } else t += '.';
     document.getElementById('disclaimer').innerHTML = t;
 }
