@@ -1248,6 +1248,12 @@ var BY_CODE = {}; P.countries.forEach(function(c, i){ c.rank = i; BY_CODE[c.code
 var ALL_CODES = P.countries.map(function(c){ return c.code; });
 
 /* ================= helpers ================= */
+/* Inside Global Power > Europe (nobar=1) this page is the Gas tab: it then starts on Daily and shares
+   the chosen period and daily / 7-day switch with the fuel tabs (browser session storage). The Demand
+   tab itself is unaffected. */
+var EUROPE_TAB = false;
+function sharedGet(k) { try { return window.sessionStorage.getItem('palissyEurope.' + k); } catch (e) { return null; } }
+function sharedSet(k, v) { try { window.sessionStorage.setItem('palissyEurope.' + k, v); } catch (e) {} }
 function parseDate(s) { return new Date(Date.UTC(+s.slice(0,4), +s.slice(5,7) - 1, +s.slice(8,10))); }
 function addDays(d, n) { return new Date(d.getTime() + n * 86400000); }
 function dayIdx(d) { return Math.round((d - P_FIRST) / 86400000); }
@@ -1973,6 +1979,7 @@ function rebuildSeriesPicker() {
     populateLookback();
 }
 function onPeriodChange() {
+    if (EUROPE_TAB) sharedSet('period', periodKey());
     document.body.classList.toggle('period-daily', isDaily());
     refreshView(); updateRangeSelectors(); updateGrowthTypeSelector(); updatePeriodNote(); rebuildSeriesPicker(); updateAll();
     setUrl();
@@ -1984,7 +1991,7 @@ function onAFChange(which) {
     refreshView(); updateRangeSelectors(keep && keep); updateAll();
 }
 function setMA(on) {
-    useMA = on;
+    useMA = on; if (EUROPE_TAB) sharedSet('ma', on ? '1' : '0');
     document.getElementById('btnRaw').className = on ? '' : 'active';
     document.getElementById('btnMA').className = on ? 'active' : '';
     var keep = currentRangeLabels();
@@ -2019,7 +2026,8 @@ function fillPeriods() {
     var h = '';
     list.forEach(function(p){ h += '<option value="' + p + '">' + PERIOD_LABELS[p] + '</option>'; });
     var s = document.getElementById('periodSelector'); s.innerHTML = h;
-    s.value = list.indexOf(prev) >= 0 ? prev : 'Monthly';
+    var saved = EUROPE_TAB ? (sharedGet('period') || 'Daily') : null;
+    s.value = list.indexOf(prev) >= 0 ? prev : (list.indexOf(saved) >= 0 ? saved : 'Monthly');
     document.body.classList.toggle('period-daily', isDaily());
 }
 function showTab(key) {
@@ -2045,7 +2053,11 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('footerSource').style.display = 'none';   // the dashboard has its own
     }
     // Shown inside Global Power > Europe > Gas: only the Gas for Power view, without this page's own tab bar.
-    if (p.get('nobar') === '1') document.getElementById('subtabBar').style.display = 'none';
+    if (p.get('nobar') === '1') {
+        document.getElementById('subtabBar').style.display = 'none';
+        EUROPE_TAB = true;
+        if (sharedGet('ma') === '1') { useMA = true; document.getElementById('btnRaw').className = ''; document.getElementById('btnMA').className = 'active'; }
+    }
     var us = document.getElementById('unitSelector'), h = '';
     UNITS.forEach(function(u, i){ h += '<option value="' + u + '"' + (i === 0 ? ' selected' : '') + '>' + u + '</option>'; });
     us.innerHTML = h;
