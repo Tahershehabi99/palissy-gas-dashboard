@@ -2044,6 +2044,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('pageHeader').style.display = 'none';
         document.getElementById('footerSource').style.display = 'none';   // the dashboard has its own
     }
+    // Shown inside Global Power > Europe > Gas: only the Gas for Power view, without this page's own tab bar.
+    if (p.get('nobar') === '1') document.getElementById('subtabBar').style.display = 'none';
     var us = document.getElementById('unitSelector'), h = '';
     UNITS.forEach(function(u, i){ h += '<option value="' + u + '"' + (i === 0 ? ' selected' : '') + '>' + u + '</option>'; });
     us.innerHTML = h;
