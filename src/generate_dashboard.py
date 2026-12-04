@@ -443,7 +443,9 @@ POWER_ASIA = {
 }
 
 # Global Power > Europe has a third level of tabs (ADR-025, 4-Dec-2026):
-#   Overview  = the native Europe power dataset above (Ember numbers via the gas model, with forecasts)
+#   Overview  = the native Europe power dataset above (Ember numbers via the gas model, with forecasts).
+#               It has a source switch: Ember (default) | Grid operators = the daily page's "all fuels"
+#               view (?view=fuels: every fuel summed across countries, daily).
 #   Gas       = the Demand page's "Gas for Power" view (ENTSOG project), shown here as it is
 #   the rest  = daily generation per country for one fuel (ENTSO-E; UK from NESO), their own page,
 #               built and published daily by the sibling project "Gas Model Projects\\ENTSOE"
@@ -2043,6 +2045,11 @@ body.embed-power_europe .power-subtab-bar { display: flex; flex-wrap: wrap; }
 .power-europe-bar { display: none; justify-content: center; gap: 0; margin: -6px 20px 14px; flex-wrap: wrap; }
 body.dataset-power .power-europe-bar, body.embed-power_europe .power-europe-bar { display: flex; }
 .power-europe-bar .lng-subtab-btn { font-size: 11.5px; padding: 5px 18px; }
+/* Overview only: Ember (monthly, with forecasts - the default) | Grid operators (daily, all fuels summed) */
+.power-source-bar { display: none; justify-content: center; align-items: center; gap: 0; margin: -6px 20px 14px; }
+body.dataset-power .power-source-bar, body.embed-power_overview .power-source-bar { display: flex; }
+.power-source-bar .lng-subtab-btn { font-size: 11px; padding: 4px 16px; }
+.power-source-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #9395A2; font-weight: bold; margin-right: 10px; }
 .lng-subtab-btn {
     font-family: 'Gotham Book','Segoe UI',Calibri,sans-serif;
     font-size: 12.5px; font-weight: bold; padding: 7px 26px;
@@ -2591,6 +2598,30 @@ function showPowerEurope(name) {
         frame.setAttribute('data-key', key);
     }
 }
+// Overview source switch: Ember = the native Europe page (default); Grid operators = the daily
+// ENTSO-E page's "all fuels" view (every fuel summed across countries, daily).
+function powerSourceActive(name) {
+    var bs = document.querySelectorAll('.power-source-btn');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('active', bs[i].getAttribute('data-key') === name);
+}
+function showPowerSource(name) {
+    if (name === 'Ember') { showPowerEurope('Overview'); return; }
+    if (typeof captureSharedUIState === 'function' && !embedActive) captureSharedUIState();
+    embedActive = true;
+    setActiveTabButton('power');
+    document.body.className = 'embed-active embed-power_europe embed-power_overview';
+    var title = 'European Power Generation - Grid Operators (daily)';
+    document.getElementById('pageTitle').textContent = title;
+    document.title = 'Palissy Advisors - ' + title;
+    powerSubActive('Europe');
+    powerEuropeActive('Overview');
+    powerSourceActive('Grid');
+    var frame = document.getElementById('embedFrame'), key = 'power_europe:all-fuels';
+    if (frame && frame.getAttribute('data-key') !== key) {
+        frame.src = POWER_EUROPE.url + '?embedded=1&nobar=1&view=fuels';
+        frame.setAttribute('data-key', key);
+    }
+}
 var EMBED_MAP = {};
 for (var _e=0; _e<EMBED_TABS.length; _e++) EMBED_MAP[EMBED_TABS[_e].key] = EMBED_TABS[_e];
 // Every tab button, in bar order: data datasets first, then embed tabs.
@@ -3016,7 +3047,7 @@ function updateDatasetUI() {
     document.body.className = bodyCls;
     // A hidden sub-tab dataset (e.g. lng_projects) keeps its PARENT tab button lit.
     setActiveTabButton(DATA.parent_tab || currentKey);
-    if (currentKey === 'power') { powerSubActive('Europe'); powerEuropeActive('Overview'); }
+    if (currentKey === 'power') { powerSubActive('Europe'); powerEuropeActive('Overview'); powerSourceActive('Ember'); }
     if(typeof scenUpdateBars==='function') scenUpdateBars();   // show/hide the scenario bar
 }
 
@@ -7267,6 +7298,14 @@ document.addEventListener('DOMContentLoaded', function() {
     html += '    <button class="lng-subtab-btn power-europe-btn active" data-key="Overview" onclick="showPowerEurope(\'Overview\')">Overview</button>\n'
     for _fn in ["Gas"] + POWER_EUROPE["tabs"]:
         html += f'    <button class="lng-subtab-btn power-europe-btn" data-key="{_fn}" onclick="showPowerEurope(\'{_fn}\')">{_fn}</button>\n'
+    html += '</div>\n\n'
+
+    # Overview only: source switch. Ember = this page's own Europe numbers (default, with forecasts);
+    # Grid operators = the daily ENTSO-E page with every fuel summed across countries.
+    html += '<div class="power-source-bar" id="powerSourceBar">\n'
+    html += '    <span class="power-source-label">Source</span>\n'
+    html += '    <button class="lng-subtab-btn power-source-btn active" data-key="Ember" onclick="showPowerSource(\'Ember\')">Ember</button>\n'
+    html += '    <button class="lng-subtab-btn power-source-btn" data-key="Grid" onclick="showPowerSource(\'Grid\')">Grid operators</button>\n'
     html += '</div>\n\n'
 
     # Scenario bar — always present across the Global LNG sub-tabs (incl. Overview).
