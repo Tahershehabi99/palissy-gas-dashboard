@@ -261,6 +261,10 @@ td.g-neg { color: #C00000; }
     .toggle-arrow { width: 10px; font-size: 8px; }
 }
 
+/* Ten tabs: tighter buttons on laptop and tablet widths so the bar stays on one line. */
+@media (min-width: 769px) and (max-width: 1439px) { .dataset-toggle-btn { padding: 9px 18px; } }
+@media (min-width: 769px) and (max-width: 1199px) { .dataset-toggle-btn { font-size: 12px; padding: 8px 9px; } }
+
 /* ============================================================
    Multi-pane layout (table + charts)
    ============================================================ */
@@ -1098,6 +1102,7 @@ body.map-eu #mapPaneEu { display: block; }
     <button class="dataset-toggle-btn" id="btnDataset-global_lng" onclick="lngSetSubtab('overview')">Global LNG</button>
     <button class="dataset-toggle-btn" id="btnDataset-pricing" onclick="showEmbedTab('pricing')">Pricing</button>
     <button class="dataset-toggle-btn" id="btnDataset-map" onclick="showMapTab()">Map</button>
+    <button class="dataset-toggle-btn" id="btnDataset-converter" onclick="showEmbedTab('converter')">Unit Converter</button>
 </div>
 
 <div class="lng-subtab-bar" id="lngSubtabBar">
@@ -1728,7 +1733,7 @@ var currentKey = DATASET_ORDER[0];
 var DATA = ALL_DATASETS[currentKey];
 
 // Embed tabs (Storage / LNG Sendout) — external live pages shown via iframe.
-var EMBED_TABS = [{"key": "storage", "label": "Storage", "url": "https://tahershehabi99.github.io/eu-gas-dashboard/storage.html?embedded=1"}, {"key": "lng", "label": "LNG Sendout", "url": "https://tahershehabi99.github.io/eu-gas-dashboard/lng.html?embedded=1"}, {"key": "pricing", "label": "Pricing", "url": "https://tahershehabi99.github.io/palissy-gas-dashboard/pricing/?embedded=1"}, {"key": "imports", "label": "Pipeline Imports", "enabled": true, "url": "https://tahershehabi99.github.io/palissy-gas-dashboard/imports/?embedded=1"}, {"key": "demand", "label": "Demand", "url": "https://tahershehabi99.github.io/palissy-gas-dashboard/demand/?embedded=1"}];
+var EMBED_TABS = [{"key": "storage", "label": "Storage", "url": "https://tahershehabi99.github.io/eu-gas-dashboard/storage.html?embedded=1"}, {"key": "lng", "label": "LNG Sendout", "url": "https://tahershehabi99.github.io/eu-gas-dashboard/lng.html?embedded=1"}, {"key": "pricing", "label": "Pricing", "url": "https://tahershehabi99.github.io/palissy-gas-dashboard/pricing/?embedded=1"}, {"key": "imports", "label": "Pipeline Imports", "enabled": true, "url": "https://tahershehabi99.github.io/palissy-gas-dashboard/imports/?embedded=1"}, {"key": "demand", "label": "Demand", "url": "https://tahershehabi99.github.io/palissy-gas-dashboard/demand/?embedded=1"}, {"key": "converter", "label": "Unit Converter", "url": "https://tahershehabi99.github.io/palissy-gas-dashboard/converter/?embedded=1"}];
 // Global Power sub-tabs: Europe = native 'power' dataset; the rest = embedded Ember page.
 var POWER_ASIA = {"url": "https://tahershehabi99.github.io/palissy-gas-dashboard/power/", "tabs": ["China", "India", "Japan", "South Korea", "Taiwan", "Combined"]};
 function powerSubActive(name) {
