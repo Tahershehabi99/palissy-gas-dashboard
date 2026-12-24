@@ -15,8 +15,10 @@ body.embedded .header, body.embedded .source-line { display: none; }
 
 .basis { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 26px; margin: 0 20px 14px;
          padding: 12px 24px; background: #f8f8fb; border: 1px solid rgba(39,41,98,0.15); border-radius: 12px; }
-.basis .basis-title, .field label, .fx label { font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: #9395A2; }
+.basis .basis-title, .basis label, .field label, .fx label { font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: #9395A2; }
 .basis span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.basis .eff { display: inline-flex; align-items: center; gap: 8px; }
+.basis select { width: auto; }
 .reset-btn { font-family: inherit; font-size: 11px; padding: 7px 16px; border-radius: 8px; border: 1.5px solid rgba(39,41,98,0.25);
              background: #ffffff; color: #272962; cursor: pointer; }
 .reset-btn:hover { background: #f8f8fb; border-color: #272962; }
@@ -71,7 +73,7 @@ tbody tr.sel td { font-weight: bold; background: #f0f0f6; }
 <div class="cards" id="cards"></div>
 <div class="footer">
   <div id="notes"></div>
-  <div class="source-line">Source: Palissy Advisors house conversions &bull; Last updated: 2026-12-24 13:21</div>
+  <div class="source-line">Source: Palissy Advisors house conversions &bull; Last updated: 2026-12-24 13:27</div>
 </div>
 <script>
 (function () {
@@ -79,19 +81,22 @@ tbody tr.sel td { font-weight: bold; background: #f0f0f6; }
 /* ===================== HOUSE CONVERSIONS - the only place to change them =====================
    Same numbers as the AKAP Global Gas Model (Misc tab) and the Gas Balance / Global LNG tabs. */
 var BCF_PER_TWH = 3.41, BCF_PER_MMT = 48, BCF_PER_BCM = 35.3, MMBTU_PER_MCF = 1, GJ_PER_MWH = 3.6,
-    EFFICIENCY = 0.39, DAYS = 365;
+    DAYS = 365;
+/* Gas-to-power efficiency: Europe one rate, Asia one per country (latest year). Read from the Global Power page when
+   the converter opens; these built-in ones are used only if it cannot be read. */
+var EFF = {"Europe": {"v": 0.39}, "China": {"v": 0.45, "y": 2025}, "India": {"v": 0.4082, "y": 2025}, "Japan": {"v": 0.45, "y": 2025}, "South Korea": {"v": 0.468, "y": 2025}, "Taiwan": {"v": 0.4973, "y": 2025}};
 /* Used only when the Pricing page's ECB rates cannot be read. */
 var FX_FALLBACK = {"EUR": 1.0678, "GBP": 1.2762, "date": "23 Dec 2026"};
 
-var POWER = 'Power generated, at ' + Math.round(EFFICIENCY * 100) + '% efficiency';
-// [key/label, full name, size in bcf]
+var POWER = 'Power generated';
+// [key/label, full name, size in bcf]. A 4th entry (true) = divide by the chosen country's power efficiency.
 var VOL = [
   ['Cubic feet', [['bcf', 'billion cubic feet', 1], ['mmcf', 'million cubic feet', 1e-3], ['mcf', 'thousand cubic feet', 1e-6]]],
   ['Cubic metres', [['bcm', 'billion cubic metres', BCF_PER_BCM], ['mmcm', 'million cubic metres', BCF_PER_BCM / 1e3], ['1,000 m\u00b3', 'thousand cubic metres', BCF_PER_BCM / 1e6]]],
   ['LNG', [['mmt', 'million tonnes', BCF_PER_MMT], ['kt', 'thousand tonnes', BCF_PER_MMT / 1e3], ['tonne', '', BCF_PER_MMT / 1e6]]],
   ['Energy', [['TWh', 'terawatt hours', BCF_PER_TWH], ['GWh', 'gigawatt hours', BCF_PER_TWH / 1e3], ['MWh', 'megawatt hours', BCF_PER_TWH / 1e6],
               ['GJ', 'gigajoules', BCF_PER_TWH / 1e6 / GJ_PER_MWH], ['MMBtu', 'million Btu', 1e-6 / MMBTU_PER_MCF], ['therm', '', 1e-7 / MMBTU_PER_MCF]]],
-  [POWER, [['TWh power', 'gas burned to make it', BCF_PER_TWH / EFFICIENCY]]]
+  [POWER, [['TWh power', 'gas burned to make it', BCF_PER_TWH, true]]]
 ];
 // size in bcf/d
 var RATE = [
@@ -99,7 +104,7 @@ var RATE = [
   ['Cubic metres', [['mmcm/d', 'million cubic metres a day', BCF_PER_BCM / 1e3], ['bcm/yr', 'billion cubic metres a year', BCF_PER_BCM / DAYS]]],
   ['LNG', [['mmtpa', 'million tonnes a year', BCF_PER_MMT / DAYS], ['kt/d', 'thousand tonnes a day', BCF_PER_MMT / 1e3]]],
   ['Energy', [['GWh/d', 'gigawatt hours a day', BCF_PER_TWH / 1e3], ['TWh/yr', 'terawatt hours a year', BCF_PER_TWH / DAYS], ['MMBtu/d', 'million Btu a day', 1e-6 / MMBTU_PER_MCF]]],
-  [POWER, [['GWh/d power', 'gas burned to make it', BCF_PER_TWH / 1e3 / EFFICIENCY]]]
+  [POWER, [['GWh/d power', 'gas burned to make it', BCF_PER_TWH / 1e3, true]]]
 ];
 // size in mcf
 var PRICE = [
@@ -116,13 +121,14 @@ var CARDS = {
 };
 function defaults() { return {
   vol: { x: '1', from: 'bcm', to: 'bcf' }, rate: { x: '1', from: 'mmtpa', to: 'bcf/d' },
-  price: { x: '30', from: 'MWh', to: 'mcf', cf: 'EUR', ct: 'USD' }, fx: { EUR: null, GBP: null } }; }   // fx null = ECB rate
+  price: { x: '30', from: 'MWh', to: 'mcf', cf: 'EUR', ct: 'USD' }, fx: { EUR: null, GBP: null }, eff: 'Europe' }; }   // fx null = ECB rate
 var KEY = 'palissyConverter', S = defaults(), ECB = FX_FALLBACK;
-try { var sv = JSON.parse(sessionStorage.getItem(KEY)); if (sv && sv.vol && sv.rate && sv.price && sv.fx) S = sv; } catch (e) {}
+try { var sv = JSON.parse(sessionStorage.getItem(KEY)); if (sv && sv.vol && sv.rate && sv.price && sv.fx) S = sv; if (!EFF[S.eff]) S.eff = 'Europe'; } catch (e) {}
 function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 function units(k) { return CARDS[k].groups.reduce(function (a, g) { return a.concat(g[1]); }, []); }
-function size(k, u) { return units(k).filter(function (x) { return x[0] === u; })[0][2]; }
+function size(k, u) { var x = units(k).filter(function (y) { return y[0] === u; })[0]; return x[3] ? x[2] / EFF[S.eff].v : x[2]; }
+function effText(c) { return c + ' ' + Math.round(EFF[c].v * 1000) / 10 + '%'; }
 function parse(t) { t = String(t).replace(/[,\s]/g, ''); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? Number(t) : NaN; }
 /* One format for the page: 6 significant figures, because converted values can be very small or very large. */
 function fmt(v) {
@@ -181,7 +187,7 @@ function render() {
     document.getElementById(k + '-eq').textContent = '1 ' + uName(k, s.from, s.cf) + ' = ' + fmt(convert(k, 1, s.to)) + ' ' + uName(k, s.to, s.ct);
     document.getElementById(k + '-th').textContent = k === 'price' ? sym(s.ct) : 'Value';
     document.getElementById(k + '-body').innerHTML = units(k).map(function (u) {
-      return '<tr' + (u[0] === s.to ? ' class="sel"' : '') + '><td>' + (k === 'price' ? 'per ' : '') + u[0] + (u[1] ? '<span class="nm">' + u[1] + '</span>' : '') + '</td><td>' + fmt(convert(k, x, u[0])) + '</td></tr>';
+      return '<tr' + (u[0] === s.to ? ' class="sel"' : '') + '><td>' + (k === 'price' ? 'per ' : '') + u[0] + (u[1] ? '<span class="nm">' + u[1] + (u[3] ? ', ' + effText(S.eff) : '') + '</span>' : '') + '</td><td>' + fmt(convert(k, x, u[0])) + '</td></tr>';
     }).join('');
   });
   var own = S.fx.EUR !== null || S.fx.GBP !== null;
@@ -190,25 +196,40 @@ function render() {
   save();
 }
 document.getElementById('basis').innerHTML = '<span class="basis-title">House conversions</span>' +
-  ['1 TWh = ' + BCF_PER_TWH + ' bcf', '1 mmt LNG = ' + BCF_PER_MMT + ' bcf', '1 bcm = ' + BCF_PER_BCM + ' bcf', '1 mcf = ' + MMBTU_PER_MCF + ' MMBtu', 'Gas-fired power at ' + Math.round(EFFICIENCY * 100) + '% efficiency']
-  .map(function (t) { return '<span>' + t + '</span>'; }).join('') + '<button class="reset-btn" id="reset">Reset</button>';
-document.getElementById('notes').textContent = 'Every conversion goes through the house conversions above. Annual rates use a ' + DAYS + '-day year. 1 MWh = ' + GJ_PER_MWH + ' GJ; 1 therm = 0.1 MMBtu. Values show 6 significant figures.';
+  ['1 TWh = ' + BCF_PER_TWH + ' bcf', '1 mmt LNG = ' + BCF_PER_MMT + ' bcf', '1 bcm = ' + BCF_PER_BCM + ' bcf', '1 mcf = ' + MMBTU_PER_MCF + ' MMBtu']
+  .map(function (t) { return '<span>' + t + '</span>'; }).join('') +
+  '<span class="eff"><label for="eff">Gas plant efficiency</label><select id="eff"></select></span><button class="reset-btn" id="reset">Reset</button>';
+function showEff() {
+  document.getElementById('eff').innerHTML = Object.keys(EFF).map(function (c) { return '<option value="' + c + '"' + (c === S.eff ? ' selected' : '') + '>' + effText(c) + '</option>'; }).join('');
+  document.getElementById('notes').textContent = NOTE + ' Power efficiencies are the ones on the Global Power pages: one rate for Europe, and each Asian country\u2019s own rate for its latest year.';
+}
+var NOTE = 'Every conversion goes through the house conversions above. Annual rates use a ' + DAYS + '-day year. 1 MWh = ' + GJ_PER_MWH + ' GJ; 1 therm = 0.1 MMBtu. Values show 6 significant figures.';
+showEff();
 if (/[?&]embedded=1/.test(location.search)) document.body.classList.add('embedded');
 
 document.addEventListener('input', function (e) {
   var d = e.target.dataset;
-  if (d.fx) S.fx[d.fx] = e.target.value; else if (d.k) S[d.k][d.f] = e.target.value; else return;
+  if (e.target.id === 'eff') S.eff = e.target.value;
+  else if (d.fx) S.fx[d.fx] = e.target.value; else if (d.k) S[d.k][d.f] = e.target.value; else return;
   render();
 });
 document.addEventListener('change', function (e) { var d = e.target.dataset; if (d.fx && !e.target.value.trim()) { S.fx[d.fx] = null; e.target.blur(); showFx(); render(); } });
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-swap]');
   if (b) { var s = S[b.dataset.swap], t = s.from; s.from = s.to; s.to = t; if (s.cf) { t = s.cf; s.cf = s.ct; s.ct = t; } build(); render(); document.querySelector('[data-swap="' + b.dataset.swap + '"]').focus(); }
-  else if (e.target.id === 'reset') { S = defaults(); build(); render(); }
+  else if (e.target.id === 'reset') { S = defaults(); showEff(); build(); render(); }
 });
 build(); render();
 
-/* Latest ECB rates, read from the Pricing page (updated daily). The built-in rates stay if it cannot be read. */
+/* Power efficiencies from the Global Power page and the latest ECB rates from the Pricing page.
+   The built-in ones stay if a page cannot be read. */
+fetch('../power/index.html').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
+  var i = t.indexOf('var D = '); if (i < 0) return;
+  var d = JSON.parse(t.slice(i + 8).split(/;\r?\n/)[0]), e = { Europe: { v: d.europe.gas_eff } };
+  d.order.forEach(function (c) { var g = d.countries[c].gas_eff, y = Math.max.apply(null, Object.keys(g).filter(function (k) { return g[k] > 0; }).map(Number)); e[c] = { v: g[y], y: y }; });
+  for (var c in e) if (!(e[c].v > 0.1 && e[c].v < 1)) return;
+  EFF = e; if (!EFF[S.eff]) S.eff = 'Europe'; showEff(); render();
+}).catch(function () {});
 fetch('../pricing/index.html').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
   var i = t.indexOf('var PRC = '); if (i < 0) return;
   var fx = JSON.parse(t.slice(i + 10).split(/;\r?\n/)[0]).fx, n = fx.d.length - 1;
