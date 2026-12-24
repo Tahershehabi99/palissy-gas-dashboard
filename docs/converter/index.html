@@ -71,7 +71,7 @@ tbody tr.sel td { font-weight: bold; background: #f0f0f6; }
 <div class="cards" id="cards"></div>
 <div class="footer">
   <div id="notes"></div>
-  <div class="source-line">Source: Palissy Advisors house conversions &bull; Last updated: 2026-12-24 13:17</div>
+  <div class="source-line">Source: Palissy Advisors house conversions &bull; Last updated: 2026-12-24 13:21</div>
 </div>
 <script>
 (function () {
@@ -211,7 +211,7 @@ build(); render();
 /* Latest ECB rates, read from the Pricing page (updated daily). The built-in rates stay if it cannot be read. */
 fetch('../pricing/index.html').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
   var i = t.indexOf('var PRC = '); if (i < 0) return;
-  var fx = JSON.parse(t.slice(i + 10, t.indexOf(';\n', i)).replace(/\r/g, '')).fx, n = fx.d.length - 1;
+  var fx = JSON.parse(t.slice(i + 10).split(/;\r?\n/)[0]).fx, n = fx.d.length - 1;
   while (n >= 0 && !(fx.r.USD[n] > 0 && fx.r.GBP[n] > 0)) n--;
   if (n < 0) return;
   var d = new Date(fx.d[n] + 'T00:00:00Z');
